@@ -33,7 +33,12 @@ interface AppUpdatesValue {
   required: boolean;
   contentPending: number | null;
   contentToast: string | null;
-  serviceWorker: "unsupported" | "registering" | "ready" | "waiting";
+  serviceWorker:
+    | "unsupported"
+    | "disabled"
+    | "registering"
+    | "ready"
+    | "waiting";
   checkNow: () => Promise<void>;
   applyUpdate: () => void;
   dismissUpdate: () => void;
@@ -88,8 +93,8 @@ export function AppUpdatesProvider({
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   const [swState, setSwState] = useState<
-    "unsupported" | "registering" | "ready" | "waiting"
-  >("unsupported");
+    "unsupported" | "disabled" | "registering" | "ready" | "waiting"
+  >(process.env.NODE_ENV === "production" ? "unsupported" : "disabled");
   const [contentPending, setContentPending] = useState<number | null>(null);
   const [contentToast, setContentToast] = useState<string | null>(null);
 
@@ -288,6 +293,26 @@ export function AppUpdatesProvider({
     if (!pwaUpdatesEnabled) return;
     if (process.env.NEXT_PUBLIC_ENABLE_SW === "false") return;
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+
+    // Dev asset hashes change on every restart. A cached shell would then
+    // reference missing chunks and trip the global error boundary.
+    if (process.env.NODE_ENV !== "production") {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) =>
+          Promise.all(
+            registrations.map((registration) => registration.unregister()),
+          ),
+        )
+        .catch(() => undefined);
+      if (typeof caches !== "undefined") {
+        void caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+          .catch(() => undefined);
+      }
       return;
     }
 

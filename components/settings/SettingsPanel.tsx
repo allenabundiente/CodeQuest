@@ -6,6 +6,7 @@ import { useAppUpdates } from "@/components/pwa/AppUpdatesProvider";
 
 const SW_LABELS: Record<string, string> = {
   unsupported: "not available in this browser",
+  disabled: "disabled in development",
   registering: "registering…",
   ready: "active",
   waiting: "new version waiting",
